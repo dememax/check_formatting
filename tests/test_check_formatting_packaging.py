@@ -16,9 +16,9 @@ from check_formatting import __version__
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_package_version_is_0_5_4() -> None:
-    """The check_rst 0.7.5 adoption release must advertise its public version."""
-    assert __version__ == "0.5.4"
+def test_package_version_is_0_5_5() -> None:
+    """The directory FILE argument guard release must advertise its public version."""
+    assert __version__ == "0.5.5"
 
 
 def test_wheel_prunes_deleted_module_left_in_build_tree(tmp_path: Path) -> None:
