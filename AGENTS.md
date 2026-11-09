@@ -110,7 +110,8 @@ For a new heading, write a nine-character check_rst title placeholder (a
 check_rst convention, not RST syntax) in the style of its sibling titles, as
 `check_rst outline FILE` shows it on their lines: `o` means the same line
 above and below the title, `u` an underline only.  Leave a blank line before
-and after.  Let `fix --fast` compute the adornment geometry; do not copy a
+and after.  For a genuinely new depth, use the next free section character
+that `check_rst outline FILE` reports.  Let `fix --fast` compute the adornment geometry; do not copy a
 sibling's adornment, and never count adornment characters, not even in a
 scratch file.  Never use one character both with and without an overline in
 a file: Docutils reads the two forms as two styles, and `fix` refuses that
