@@ -138,13 +138,32 @@ _HUNK_HEADER_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 # Matches a unified-diff "new file" header, e.g. "+++ b/src/foo.py" or, for a
 # file deleted entirely, "+++ /dev/null" — see _parse_git_diff_hunks_by_relpath.
-_DIFF_NEW_FILE_HEADER_RE = re.compile(r"^\+\+\+ (?:b/(?P<path>.+)|/dev/null)$")
+# Git C-quotes some names (`+++ "b/caf\303\251.py"`) and appends a tab to a name
+# that contains a space; a literal tab in a name is always quoted.
+_DIFF_NEW_FILE_HEADER_RE = re.compile(r'^\+\+\+ (?:(?P<name>b/[^\t]+|"b/.+")\t?|/dev/null)$')
+
+_GIT_QUOTE_ESCAPE_RE = re.compile(rb"\\([0-7]{3}|.)")
+_GIT_QUOTE_CONTROLS = {b"a": b"\a", b"b": b"\b", b"t": b"\t", b"n": b"\n", b"v": b"\v", b"f": b"\f", b"r": b"\r"}
+
+
+def _unquote_git_name(name: str) -> str:
+    """Undo Git's C-style quoting of *name*; return an unquoted name unchanged."""
+    if not name.startswith('"'):
+        return name
+
+    def unescape(match: re.Match[bytes]) -> bytes:
+        escape = match.group(1)
+        if len(escape) == 3:
+            return bytes([int(escape, 8)])
+        return _GIT_QUOTE_CONTROLS.get(escape, escape)
+
+    return os.fsdecode(_GIT_QUOTE_ESCAPE_RE.sub(unescape, os.fsencode(name[1:-1])))
 
 
 def _parse_git_diff_hunks_by_relpath(diff_output: str) -> dict[str, list[tuple[int, int]]]:
     """Parse a (possibly multi-file) ``git diff -U0``'s stdout into 1-indexed
-    ``(start, end)`` new-file line ranges, keyed by each file's path exactly
-    as printed after ``+++ b/``.
+    ``(start, end)`` new-file line ranges, keyed by each file's path as given
+    after ``+++ b/``, with Git's quoting undone.
 
     A hunk whose new-file line count is zero (a pure deletion) contributes no
     range, and a file deleted entirely (``+++ /dev/null``) contributes no
@@ -153,11 +172,14 @@ def _parse_git_diff_hunks_by_relpath(diff_output: str) -> dict[str, list[tuple[i
     """
     ranges_by_path: dict[str, list[tuple[int, int]]] = {}
     current: list[tuple[int, int]] | None = None
-    for line in diff_output.splitlines():
+    for line in diff_output.split("\n"):
         header = _DIFF_NEW_FILE_HEADER_RE.match(line)
         if header is not None:
-            path = header.group("path")
-            current = ranges_by_path.setdefault(path, []) if path is not None else None
+            name = header.group("name")
+            if name is None:
+                current = None
+            else:
+                current = ranges_by_path.setdefault(_unquote_git_name(name).removeprefix("b/"), [])
             continue
         if current is None:
             continue
@@ -213,12 +235,10 @@ def _batched_git_diff_hunk_ranges(
         ["git", "diff", "-U0", "--relative", "HEAD", "--", *(str(f) for f in files)],
         cwd=root,
         capture_output=True,
-        text=True,
-        encoding="utf-8",
     )
     if result.returncode != 0:
         return ranges
-    by_relpath = _parse_git_diff_hunks_by_relpath(result.stdout)
+    by_relpath = _parse_git_diff_hunks_by_relpath(os.fsdecode(result.stdout))
     by_resolved = {(root / relpath).resolve(): file_ranges for relpath, file_ranges in by_relpath.items()}
     for f in files:
         ranges[f] = by_resolved.get(f.resolve())
