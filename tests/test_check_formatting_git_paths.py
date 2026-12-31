@@ -14,16 +14,15 @@ output format is exactly what is under test.
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
-from typing import TYPE_CHECKING
+import sys
+from pathlib import Path
 
 import pytest
 
 from check_formatting import cli as check_formatting
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 _LATIN1_NAME = os.fsdecode(b"caf\xe9.sh")
 _UNUSUAL_NAMES = [
@@ -157,3 +156,67 @@ def test_hunk_ranges_survive_changed_content_that_is_not_utf8(tmp_path: Path) ->
     target.write_bytes(b"one\ncaf\xe9\n")
 
     assert check_formatting._batched_git_diff_hunk_ranges(tmp_path, [target]) == {target: [(2, 2)]}
+
+
+# ---------------------------------------------------------------------------
+# Backend output naming a file whose name is not valid UTF-8
+# ---------------------------------------------------------------------------
+
+_FAKE_SHELLCHECK = """\
+#!/bin/sh
+if [ "$1" = --version ]; then echo "version: 0.12.0"; exit 0; fi
+for file; do printf '%s: a finding\\n' "$file"; done
+exit 1
+"""
+
+
+def _run_cli_over_latin1_name(tmp_path: Path, *arguments: str) -> subprocess.CompletedProcess[bytes]:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "shellcheck"
+    fake.write_text(_FAKE_SHELLCHECK)
+    fake.chmod(0o755)
+    project = tmp_path / "project"
+    _init_repo(project)
+    (project / ".check_formatting.toml").write_text('checks = ["shell"]\n\n[shell]\nglobs = ["*.sh"]\n')
+    _commit_all(project)
+    (project / _LATIN1_NAME).write_text("echo\n")
+    return subprocess.run(
+        [sys.executable, "-m", "check_formatting", *arguments],
+        cwd=project,
+        env={
+            **os.environ,
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "PYTHONPATH": str(Path(check_formatting.__file__).parents[2]),
+            "PYTHONIOENCODING": "utf-8:strict",
+        },
+        capture_output=True,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize("arguments", [(), ("--all",)], ids=["git-scoped", "all"])
+def test_undecodable_name_in_backend_output_reaches_the_terminal(tmp_path: Path, arguments: tuple[str, ...]) -> None:
+    result = _run_cli_over_latin1_name(tmp_path, *arguments)
+
+    assert result.returncode == 1
+    assert b"/caf\xe9.sh: a finding\n" in result.stdout
+    assert b"1 checker(s) run, 0 passed, 1 failed" in result.stdout
+    assert result.stderr == b""
+
+
+def test_undecodable_name_in_backend_output_reaches_the_json_payload(tmp_path: Path) -> None:
+    result = _run_cli_over_latin1_name(tmp_path, "--json")
+
+    assert result.returncode == 1
+    assert result.stderr == b""
+    output = json.loads(result.stdout)["results"]["shell"]["output"]
+    assert os.fsencode(output).endswith(b"/caf\xe9.sh: a finding\n")
+
+
+_PRINT_LATIN1 = [sys.executable, "-c", r"import sys; sys.stdout.buffer.write(b'caf\xe9')"]
+
+
+def test_captured_backend_output_keeps_undecodable_bytes(tmp_path: Path) -> None:
+    assert check_formatting._fmt_stdout(_PRINT_LATIN1, tmp_path) == (0, os.fsdecode(b"caf\xe9"))
+    assert check_formatting._run_capture_merged(_PRINT_LATIN1, tmp_path).stdout == os.fsdecode(b"caf\xe9")
