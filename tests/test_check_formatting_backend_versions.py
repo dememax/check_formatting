@@ -36,7 +36,7 @@ def test_backend_version_policies_cover_every_external_cli() -> None:
         "clang-tidy": ">=21.0.0,<24.0.0",
         "cmake-format": ">=0.6.13,<0.7.0",
         "west": ">=1.5.0,<2.0.0",
-        "shellcheck": ">=0.11.0,<0.12.0",
+        "shellcheck": ">=0.11.0,<0.13.0",
         "vnu": "==26.9.5",
     }
 
@@ -59,6 +59,16 @@ def test_check_rst_supported_version_range(version: tuple[int, int, int], suppor
 )
 def test_ruff_supported_version_range(version: tuple[int, int, int], supported: bool) -> None:
     policy = _backend_versions._BACKEND_VERSION_POLICIES["ruff"]
+    assert _backend_versions._version_is_supported(policy, version) is supported
+
+
+@pytest.mark.parametrize(
+    ("version", "supported"),
+    [((0, 10, 0), False), ((0, 11, 0), True), ((0, 12, 0), True), ((0, 13, 0), False)],
+    ids=["below-minimum", "minimum", "supported-0.12", "exclusive-maximum"],
+)
+def test_shellcheck_supported_version_range(version: tuple[int, int, int], supported: bool) -> None:
+    policy = _backend_versions._BACKEND_VERSION_POLICIES["shellcheck"]
     assert _backend_versions._version_is_supported(policy, version) is supported
 
 
@@ -211,6 +221,7 @@ def test_prettier_verbose_version_banner_cannot_trigger_an_install(
     [
         ("ruff", "ruff 0.16.4\n"),
         ("ruff", "ruff 0.18.0\n"),
+        ("shellcheck", "ShellCheck - shell script analysis tool\nversion: 0.13.0\n"),
         ("vnu", "26.9.6 (different)\n"),
     ],
 )
