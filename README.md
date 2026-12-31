@@ -242,7 +242,7 @@ for the exact rule per checker.
 The `shell` adapter runs bare `shellcheck` from the project root, preserving
 ShellCheck's native `.shellcheckrc` policy. Use that file for settings such as
 `shell=bash`, `external-sources=true`, `source-path=SCRIPTDIR`,
-`check-sourced=true`, and the deliberately stricter `enable=all`; keep
+and the deliberately stricter `enable=all`; keep
 project-specific dialect and suppression choices out of the global wrapper.
 
 The `vnu` adapter performs strict HTML, XHTML, standalone CSS, and standalone

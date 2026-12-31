@@ -406,8 +406,12 @@ Backend installation and behavior
       shell=bash
       external-sources=true
       source-path=SCRIPTDIR
-      check-sourced=true
       enable=all
+
+   ``check-sourced`` is only a command-line option, not a ``.shellcheckrc``
+   directive: ShellCheck 0.12 reports it there as unknown (``SC1107``) and
+   fails.  Select sourced libraries through ``[shell].globs`` instead, so
+   that they are checked as files of their own.
 
    ``enable=all`` deliberately opts into advisory style checks as well as
    correctness checks; omit it when the project wants ShellCheck's default
