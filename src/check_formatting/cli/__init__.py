@@ -417,6 +417,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import io
 import json
 import pathlib
 import sys
@@ -478,6 +479,7 @@ from check_formatting.cli._selection import (
     _resolve_explicit_files,
 )
 from check_formatting.cli._subprocess import (
+    _OUTPUT_ERRORS,
     _fmt_stdout,
     _make_log,
     _print_tool_info,
@@ -937,6 +939,9 @@ def _check_name(value: str) -> str:
 def main() -> None:
     """Parse command-line arguments and exit with the aggregate check result."""
     from check_formatting import __copyright__, __license__, __version__
+
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors=_OUTPUT_ERRORS)
 
     version_banner = f"%(prog)s {__version__}\n{__copyright__}\nLicense: {__license__}"
 

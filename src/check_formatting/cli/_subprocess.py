@@ -23,6 +23,12 @@ if TYPE_CHECKING:
     from typing import TextIO
 
 
+# Backends print file names as raw bytes, which need not be valid UTF-8. Keep
+# such bytes through decoding instead of failing the run over them; main()
+# gives stdout the same error handler, so they are written back unchanged.
+_OUTPUT_ERRORS = "surrogateescape"
+
+
 class _ThreadLocalStdout:
     """A ``sys.stdout`` replacement routing each thread's writes to its own
     private buffer, installed for the duration of :func:`check_formatting`'s
@@ -89,6 +95,7 @@ def _run(cmd: list[str], cwd: pathlib.Path) -> int:
             stderr=subprocess.STDOUT,
             text=True,
             encoding="utf-8",
+            errors=_OUTPUT_ERRORS,
         )
     except FileNotFoundError:
         print(f"ERROR: command not found: {cmd[0]!r}")
@@ -124,6 +131,7 @@ def _fmt_stdout(cmd: list[str], cwd: pathlib.Path, *, input_text: str | None = N
             capture_output=True,
             text=True,
             encoding="utf-8",
+            errors=_OUTPUT_ERRORS,
             input=input_text,
         )
     except FileNotFoundError:
@@ -157,6 +165,7 @@ def _run_capture_merged(cmd: list[str], cwd: pathlib.Path) -> subprocess.Complet
             stderr=subprocess.STDOUT,
             text=True,
             encoding="utf-8",
+            errors=_OUTPUT_ERRORS,
         )
     except FileNotFoundError:
         return subprocess.CompletedProcess(cmd, 127, stdout=f"ERROR: command not found: {cmd[0]!r}\n")

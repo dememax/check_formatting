@@ -73,7 +73,10 @@ Output verbosity is independent from the operating mode.
 ``--json``
    Replaces human-oriented output with one JSON object.  Each checker's output
    is captured in its result entry.  The payload contains ``config_source``,
-   ``mode``, ``checks``, ``results``, ``summary``, and ``overall_ok``.
+   ``mode``, ``checks``, ``results``, ``summary``, and ``overall_ok``.  A byte
+   of backend output that is not valid UTF-8, such as in a Latin-1 file name,
+   appears in ``output`` as a lone surrogate escape (byte ``0xE9`` as
+   ``\udce9``); Python's ``os.fsencode`` restores it.
 
 Neither option changes the return value or process exit status.
 
@@ -89,6 +92,8 @@ File selection
      - Scope
    * - No FILE arguments
      - Files changed since ``HEAD`` plus untracked files, detected with Git.
+       Only files under the project root count when the project is a
+       subdirectory of a larger Git worktree.
        Deleted files are omitted.  If the resulting set is empty, the command
        reports that there is nothing to do and exits successfully after
        validating the project configuration.
