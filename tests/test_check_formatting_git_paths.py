@@ -115,3 +115,45 @@ def test_detect_changed_files_fails_outside_a_repository(tmp_path: Path, capsys:
 
     assert exc_info.value.code == 1
     assert "git diff failed" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
+# _batched_git_diff_hunk_ranges
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("quote_path", [True, False], ids=["quoted", "raw"])
+@pytest.mark.parametrize("name", _UNUSUAL_NAMES)
+def test_hunk_ranges_are_found_for_an_unusual_name(tmp_path: Path, name: str, quote_path: bool) -> None:
+    _init_repo(tmp_path, quote_path=quote_path)
+    target = tmp_path / name
+    target.write_text("one\ntwo\nthree\n")
+    _commit_all(tmp_path)
+    target.write_text("one\ntwo\nTHREE\n")
+
+    assert check_formatting._batched_git_diff_hunk_ranges(tmp_path, [target]) == {target: [(3, 3)]}
+
+
+def test_hunk_ranges_of_a_quoted_name_are_not_credited_to_the_previous_file(tmp_path: Path) -> None:
+    """Otherwise a git-scoped --fix rewrites lines of the first file that never changed."""
+    _init_repo(tmp_path)
+    plain, quoted = tmp_path / "a.sh", tmp_path / "café.sh"
+    for path in (plain, quoted):
+        path.write_text("one\ntwo\nthree\n")
+    _commit_all(tmp_path)
+    plain.write_text("ONE\ntwo\nthree\n")
+    quoted.write_text("one\ntwo\nTHREE\n")
+
+    ranges = check_formatting._batched_git_diff_hunk_ranges(tmp_path, [plain, quoted])
+
+    assert ranges == {plain: [(1, 1)], quoted: [(3, 3)]}
+
+
+def test_hunk_ranges_survive_changed_content_that_is_not_utf8(tmp_path: Path) -> None:
+    _init_repo(tmp_path)
+    target = tmp_path / "latin1.sh"
+    target.write_bytes(b"one\ntwo\n")
+    _commit_all(tmp_path)
+    target.write_bytes(b"one\ncaf\xe9\n")
+
+    assert check_formatting._batched_git_diff_hunk_ranges(tmp_path, [target]) == {target: [(2, 2)]}
