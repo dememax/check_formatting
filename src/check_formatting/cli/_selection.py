@@ -9,6 +9,7 @@ that restrict a fix/diff to changed lines.
 from __future__ import annotations
 
 import fnmatch
+import os
 import pathlib
 import re
 import subprocess
@@ -87,14 +88,31 @@ def _is_ignored(path: pathlib.Path, root: pathlib.Path, patterns: Sequence[str])
     return False
 
 
+def _git_path_list(root: pathlib.Path, *arguments: str) -> list[str]:
+    """Return the paths printed by a ``git <arguments>`` listing that uses ``-z``.
+
+    ``-z`` is what makes the names trustworthy: without it Git C-quotes some
+    of them, and a quoted name matches no file.  The bytes are decoded with
+    :func:`os.fsdecode`, so a name that is not valid UTF-8 still round-trips
+    to the file system.  A ``git`` failure exits 1 with Git's own message.
+    """
+    result = subprocess.run(["git", *arguments], cwd=root, capture_output=True)
+    if result.returncode != 0:
+        message = result.stderr.decode("utf-8", errors="backslashreplace").strip()
+        print(f"check_formatting: git {arguments[0]} failed: {message}")
+        sys.exit(1)
+    return [os.fsdecode(name) for name in result.stdout.split(b"\0") if name]
+
+
 def _detect_changed_files(root: pathlib.Path) -> list[pathlib.Path]:
     """Return absolute paths of files changed since HEAD or untracked, at *root*.
 
     Mirrors check_rst's own default file-selection scope: tracked files
     modified/added since HEAD (``git diff --name-only HEAD``) plus
-    untracked files (``git status --porcelain --untracked-files=all``,
-    filtered to ``??`` entries so untracked directories are expanded to
-    their individual files rather than reported as one directory path).
+    untracked, non-ignored files (``git ls-files --others``, which lists the
+    individual files of an untracked directory).  Both listings are relative
+    to *root* and limited to it, so a project may be a subdirectory of a
+    larger worktree.
 
     Deleted files are excluded — a path git reports as changed but that no
     longer exists on disk has nothing to check.  May return ``[]`` when
@@ -107,28 +125,10 @@ def _detect_changed_files(root: pathlib.Path) -> list[pathlib.Path]:
     changed" — either guess could silently hide files that should have
     been checked.
     """
-    tracked = subprocess.run(
-        ["git", "diff", "--name-only", "HEAD"], cwd=root, capture_output=True, text=True, encoding="utf-8"
-    )
-    if tracked.returncode != 0:
-        print(f"check_formatting: git diff failed: {tracked.stderr.strip()}")
-        sys.exit(1)
-    status = subprocess.run(
-        ["git", "status", "--porcelain", "--untracked-files=all"],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-    )
-    if status.returncode != 0:
-        print(f"check_formatting: git status failed: {status.stderr.strip()}")
-        sys.exit(1)
-
-    names = {line for line in tracked.stdout.splitlines() if line}
-    for line in status.stdout.splitlines():
-        if line.startswith("??"):
-            names.add(line[3:].strip())
-
+    names = {
+        *_git_path_list(root, "diff", "-z", "--relative", "--name-only", "HEAD"),
+        *_git_path_list(root, "ls-files", "-z", "--others", "--exclude-standard"),
+    }
     return sorted((root / name).resolve() for name in names if (root / name).is_file())
 
 
