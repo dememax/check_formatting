@@ -155,7 +155,7 @@ or raw output, and supported contract.
      - ``>=1.5.0,<2.0.0``
    * - ``shellcheck``
      - ``shell``
-     - ``>=0.11.0,<0.12.0``
+     - ``>=0.11.0,<0.13.0``
    * - ``vnu``
      - ``vnu``
      - ``==26.9.5``
@@ -241,7 +241,7 @@ doesn't fail loudly); this table is only for a fast lookup.
      - PyPI ``west`` — Zephyr's own recommended default, not merely a
        fallback
    * - ``shellcheck``
-     - ``shellcheck`` (matches upstream)
+     - ``shellcheck`` — 1 minor behind upstream
      - ``dev-util/shellcheck-bin`` (matches upstream)
      - PyPI ``shellcheck-py``, bundling the official prebuilt binary
    * - ``vnu``
@@ -389,12 +389,13 @@ Backend installation and behavior
 
 ``shellcheck`` (``shell`` — optional)
    Install via the system package manager (``sudo apt install
-   shellcheck`` on Debian/Ubuntu, ``emerge dev-util/shellcheck-bin`` on
-   Gentoo, ``brew install shellcheck`` on macOS — all three currently match
-   upstream exactly). For a project-specific pin instead, ``pip install
-   shellcheck-py`` bundles the official prebuilt binary in a project's own
-   virtual environment; a genuine alternative even though the distro
-   packages above are already current, not only a fallback for a gap.
+   shellcheck`` on Debian/Ubuntu — currently 1 minor release behind upstream
+   there, still within the supported range; ``emerge
+   dev-util/shellcheck-bin`` on Gentoo and ``brew install shellcheck`` on
+   macOS both currently match upstream). For a project-specific pin instead,
+   ``pip install shellcheck-py`` bundles the official prebuilt binary in a
+   project's own virtual environment; a genuine alternative even where the
+   system package is already current, not only a fallback for a gap.
    The adapter invokes ``shellcheck`` from the project root without replacing
    its native policy, so a committed ``.shellcheckrc`` is the right place for
    dialect, sourced-file, severity, and optional-check settings.  A Bash

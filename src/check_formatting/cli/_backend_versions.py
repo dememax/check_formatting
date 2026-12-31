@@ -127,9 +127,9 @@ _BACKEND_VERSION_POLICIES: Final[dict[str, BackendVersionPolicy]] = {
         ("shellcheck",),
         ("--version",),
         _pattern(r"^version:\s+"),
-        ">=0.11.0,<0.12.0",
+        ">=0.11.0,<0.13.0",
         (0, 11, 0),
-        (0, 12, 0),
+        (0, 13, 0),
     ),
     "vnu": BackendVersionPolicy(
         "VNU",
